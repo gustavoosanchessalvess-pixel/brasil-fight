@@ -18,36 +18,77 @@ button:hover,button:focus-visible{background:#ffd06a;outline:none}
 #barra.espera i{animation:vai 1.5s linear infinite;width:35%;transform:none}
 @keyframes vai{from{transform:translateX(-110%)}to{transform:translateX(320%)}}
 #diz{min-height:28px;margin-top:16px;font-size:22px;color:#c3cad6}
-</style><link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
-<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<script>// O motor prepara, para cada material, uma versao "com tudo ligado" que o jogo nunca usa (mapa de luz, nevoa, luz de area...). No Windows cada uma custa de 2 a 7 s.
-// Aqui essa versao sai enxuta. As versoes usadas de verdade ja trazem as proprias opcoes e passam sem mudanca.
-(()=>{const P=window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype;if(!P)return;const o=P.shaderSource,D=['DISABLE_LIGHTMAP','DISABLE_LIGHT_AREA','DISABLE_FOG','DISABLE_LIGHT_OMNI','DISABLE_LIGHT_SPOT','DISABLE_LIGHT_DIRECTIONAL'];window.__enxuto=0;
-P.shaderSource=function(s,t){if(t.length>9000&&t.includes('DISABLE_LIGHT_OMNI')&&t.includes('#version 300 es')&&!D.some(d=>new RegExp('^#define '+d+'\\b','m').test(t))){t=t.replace(/(#version 300 es[^\n]*\n)/,(m)=>m+D.map(d=>'#define '+d+'\n').join(''));window.__enxuto++}
-return o.call(this,s,t)}})();
+</style><script>// 1) O motor prepara, para cada material, uma versao "com tudo ligado" que o jogo nunca usa (mapa de luz, nevoa...). No Windows cada uma custa de 2 a 7 s: aqui sai enxuta.
+// 2) Os materiais do jogo inteiro estao gravados em materiais.bin (ferramentas/web/materiais.py). A pagina manda a placa montar em paralelo, durante o download e os menus; quando o motor pede um igual, recebe o que ja esta pronto.
+//    Se algo nao bater (outra placa, outro navegador), o motor monta o dele, como sempre: nada quebra.
+(()=>{const P=window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype;if(!P)return;const D=['DISABLE_LIGHTMAP','DISABLE_LIGHT_AREA','DISABLE_FOG','DISABLE_LIGHT_OMNI','DISABLE_LIGHT_SPOT','DISABLE_LIGHT_DIRECTIONAL'];
+const Q=new URLSearchParams(location.search),GRAVA=Q.has('grava'),A=window.bfMat={certo:0,ruim:0,novo:0,msNovo:0,pronto:0,total:0,rol:new Map(),marca:'',nv:-1};
+const C=HTMLCanvasElement.prototype,gc=C.getContext;C.getContext=function(t,a){const g=gc.call(this,t,t==='webgl2'&&!window.bfComum?{...a,powerPreference:'high-performance'}:a);if(t==='webgl2'&&this.id==='canvas'){if(GRAVA)console.log('[MAT] ctx '+JSON.stringify(a));A.gl=g;if(!g||g.isContextLost())cai();else if(!this.__v){this.__v=1;this.addEventListener('webglcontextlost',cai)}}return g};
+/* a placa caiu: recarrega sozinho; na 2a vez abre sem adiantar material, na 4a desiste */
+let caiu=0;const cai=()=>{if(caiu)return;caiu=1;let n=0;try{n=+(sessionStorage.bfCaiu||0)+1;sessionStorage.bfCaiu=n}catch{n=9}console.log('[MAT] a placa caiu, vez '+n);window.alert=()=>{};if(n<4)setTimeout(()=>location.reload(),900)};
+A.sem=()=>{try{return +(sessionStorage.bfCaiu||0)>1}catch{return false}};
+const O={};for(const n of ['shaderSource','compileShader','getShaderParameter','attachShader','linkProgram','bindAttribLocation','transformFeedbackVaryings','useProgram','deleteProgram','getProgramParameter'])O[n]=P[n];
+const enxuga=t=>t.length>9000&&t.includes('DISABLE_LIGHT_OMNI')&&t.includes('#version 300 es')&&!D.some(d=>new RegExp('^#define '+d+'\\b','m').test(t))?t.replace(/(#version 300 es[^\n]*\n)/,m=>m+D.map(d=>'#define '+d+'\n').join('')):t;
+P.shaderSource=function(s,t){t=enxuga(t);s.__t=t;s.__c=0;return O.shaderSource.call(this,s,t)};
+/* so compila de verdade se a versao pronta nao existir */
+P.compileShader=function(s){if(!s.__t)O.compileShader.call(this,s)};
+P.getShaderParameter=function(s,q){return q===35713&&s.__t&&!s.__c?true:O.getShaderParameter.call(this,s,q)};
+P.attachShader=function(p,s){(p.__s??=[]).push(s);return O.attachShader.call(this,p,s)};
+P.bindAttribLocation=function(p,i,n){p.__a=(p.__a||'')+i+n+';';return O.bindAttribLocation.call(this,p,i,n)};
+P.transformFeedbackVaryings=function(p,v,m){p.__f=JSON.stringify([v,m]);return O.transformFeedbackVaryings.call(this,p,v,m)};
+const chave=p=>(p.__s||[]).map(s=>s.__t).join('\0')+'\0'+(p.__a||'')+'\0'+(p.__f||'');
+const PR=new Map();          // chave -> programa pronto (ou quase)
+P.linkProgram=function(p){const s=p.__s||[];if(!s.length||s.some(x=>!x.__t))return O.linkProgram.call(this,p);const k=chave(p);
+ if(GRAVA){let r=A.rol.get(k);if(!r)A.rol.set(k,r={s:s.map(x=>x.__t),a:p.__a||'',f:p.__f||'',m:new Set(),l:new Set()});r.l.add(A.marca);p.__k=r}
+ const e=PR.get(k);if(e&&e.gl===this){PR.delete(k);if(O.getProgramParameter.call(this,e.p,35714)){p.__r=e.p;A.certo++;return}A.ruim++;O.deleteProgram.call(this,e.p)}
+ if(p.__k)p.__k.l.add('novo@'+(performance.now()/1000).toFixed(1)+'@'+A.pronto);const t=performance.now();for(const x of s)if(!x.__c){O.compileShader.call(this,x);x.__c=1}O.linkProgram.call(this,p);A.novo++;if(fila.length&&roda)anda(1);if(A.conta){this.getProgramParameter(p,35714);A.msNovo+=performance.now()-t}};
+P.useProgram=function(p){if(p){if(GRAVA&&p.__k)p.__k.m.add(A.marca);if(p.__r)p=p.__r}return O.useProgram.call(this,p)};
+P.deleteProgram=function(p){if(p?.__r)O.deleteProgram.call(this,p.__r);return O.deleteProgram.call(this,p)};
+for(const n of ['getProgramParameter','getProgramInfoLog','getUniformLocation','getActiveUniform','getActiveAttrib','getAttribLocation','getUniformBlockIndex','uniformBlockBinding','getActiveUniformBlockParameter','getActiveUniformBlockName','getUniformIndices','getActiveUniforms','getUniform','getFragDataLocation','getTransformFeedbackVarying','validateProgram']){const o=P[n];P[n]=function(p,...r){return o.call(this,p?.__r||p,...r)}}
+/* ---- a fila que adianta ---- */
+let L=null,fila=[],voa=[],ext=null,gl=null,feito=new Set(),quer=new Set(['*']),roda=0;const par=P.getProgramParameter;A.conta=Q.has('conta');
+const texto=x=>x.map(i=>L.c[i]).join('');
+function poe(){if(!L||!gl)return;const nv=A.nv;L.p.forEach((x,i)=>{if(feito.has(i))return;if(nv>=0?!(x.n>>nv&1):x.n!==63)return;if(!x.g.some(q=>quer.has(q)))return;feito.add(i);fila.push(x)});fila.sort((a,b)=>a.o-b.o);A.total=feito.size;if(!roda){roda=1;anda()}}
+let max=3,ant=0;const x0=f=>f.length&&f[0].o<0;          // o que abre o jogo vai com tudo; o resto, no menu, so com sobra (quadro lento = menos por vez)
+(function q(n){const d=n-ant;ant=n;if(roda&&d>0)max=d>45?Math.max(1,max>>1):Math.min(8,max+.1);requestAnimationFrame(q)})(0);
+function anda(so){if(gl.isContextLost())return;voa=voa.filter(x=>{if(!par.call(gl,x,ext.COMPLETION_STATUS_KHR))return true;A.pronto++;return false});
+ if(A.novo+A.certo>40&&A.certo<4){fila=[];console.log('[MAT] esta placa pede outros materiais: parei de adiantar')}
+ const t=performance.now();while(voa.length<(A.solta||x0(fila)?48:max)&&fila.length&&performance.now()-t<9){const x=fila.shift(),s=[texto(x.v),texto(x.f)],k=s.join('\0')+'\0'+x.a+'\0'+x.t;if(PR.has(k))continue;
+  const p=O_cria.call(gl);s.forEach((c,i)=>{const h=gl.createShader(i?35633:35632)/* o motor prende primeiro a cor, depois a forma */;O.shaderSource.call(gl,h,c);O.compileShader.call(gl,h);O.attachShader.call(gl,p,h);gl.deleteShader(h)});
+  for(const b of x.a.split(';'))if(b){const m=b.match(/^(\d+)(.*)$/);O.bindAttribLocation.call(gl,p,+m[1],m[2])}if(x.t){const [v,m]=JSON.parse(x.t);O.transformFeedbackVaryings.call(gl,p,v,m)}
+  O.linkProgram.call(gl,p);PR.set(k,{p,gl});voa.push(p)}
+ if(so===1)return;if(fila.length||voa.length)setTimeout(anda,8);else roda=0}
+const O_cria=P.createProgram;
+/* cartaz na tela: ninguem ve engasgo, solta tudo o que esta luta usa */
+A.forca=v=>{A.solta=v;if(L&&gl&&fila.length&&!roda){roda=1;anda()}};
+setTimeout(()=>{if(!caiu)try{delete sessionStorage.bfCaiu}catch{}},90000);
+A.comeca=async(cv,url)=>{if(Q.get('grava')==='1'||Q.has('semmat')||A.sem())return;try{gl=cv.getContext('webgl2',A.CTX);ext=gl?.getExtension('KHR_parallel_shader_compile');if(!ext)return;const r=await fetch(url);if(!r.ok)return;L=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text());poe()}catch(e){console.log('[MAT] '+e)}};
+A.pede=n=>{if(!quer.has(n)){quer.add(n);poe()}};A.nivel=n=>{A.nv=n;poe()};
+A.diz=()=>`certos ${A.certo}, ruins ${A.ruim}, novos ${A.novo} (${Math.round(A.msNovo)} ms), adiantados ${A.pronto}/${A.total}`;
+A.CTX={alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:false};
+})();
 </script></head><body>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="capa"><div id="luz"></div><div id="meio"><img src="logo.webp" alt="BRASIL FIGHT" width="900" height="390"><button id="joga">JOGAR</button><div id="barra"><i></i></div><div id="diz">Melhor no computador, com teclado ou dois controles.</div></div></div>
-<script>window.BF_PACOTE={"base":"https://gustavoosanchessalvess-pixel.github.io/brasil-fight/","arquivos":{"index.pck":[["p-63ebb91a48d12837.bin",16777216],["p-8b881bd93addda95.bin",16777216],["p-c8a6392605cd06ae.bin",16777216],["p-8d2c80d4e7848f60.bin",16777216],["p-a9560391ccc4c02b.bin",16777216],["p-a2532717e340817a.bin",16777216],["p-bcab165edca2afb1.bin",16777216],["p-f97c84c101ed1a89.bin",16777216],["p-eda0e7d3dbf213d8.bin",16777216],["p-bc75be3930e131f5.bin",16777216],["p-9c5ee4ddbb2ab315.bin",16777216],["p-8ab229898f0e8cb6.bin",16777216],["p-fde5c74f82126fdc.bin",16777216],["p-68bc4e5225b7fa68.bin",16777216],["p-15079d8597c222bf.bin",866652]],"index.wasm":[["p-7612a71619d24b7e.bin",16777216],["p-0b4b885a6da69515.bin",15019730]]}};</script>
+<div id="capa"><div id="luz"></div><div id="meio"><img src="logo.webp" alt="BRASIL FIGHT" width="1000" height="491"><button id="joga">JOGAR</button><div id="barra"><i></i></div><div id="diz">Melhor no computador, com teclado ou dois controles.</div></div></div>
+<script>window.BF_PACOTE={"base":"https://gustavoosanchessalvess-pixel.github.io/brasil-fight/","arquivos":{"index.pck":[["p-7ed90e1be86e82a8.bin",16777216],["p-a39e96df30a86385.bin",16777216],["p-6ec7dad3514373ec.bin",15766112]],"index.wasm":[["p-7612a71619d24b7e.bin",16777216],["p-0b4b885a6da69515.bin",15019730]]},"grupos":{"bale":[["p-1f5227fbe20f88ba.bin",16777216],["p-bd791e25044ec5b6.bin",16777216],["p-4ff7a21f7ba315fa.bin",9676816]],"bolsocaro":[["p-23f2a7908fc22992.bin",16777216],["p-a291df657aa6db06.bin",15528652]],"caimar":[["p-6934d660f55242df.bin",16777216],["p-33ba1e450037fedf.bin",8298788]],"camara":[["p-009c804a143827d1.bin",13109088]],"campinho":[["p-69048312ea641c69.bin",13532468]],"cariri":[["p-32b120f6d2ba23c8.bin",16777216],["p-cd3717b3c63cf40f.bin",16404024]],"congresso":[["p-9ce9704ba6c79efc.bin",15671912]],"costellone":[["p-75fa7166fa8af50e.bin",16777216],["p-a2b03b82e863ab53.bin",11085168]],"ct":[["p-792d63bcb9bc544d.bin",9734128]],"dedia":[["p-5c159bc6c5dfd43f.bin",11501472]],"detona":[["p-5ee1bee83ebd0871.bin",16777216],["p-6dd14a488dbaa06d.bin",16777216],["p-6d729ee1e6b33a25.bin",534908]],"etanol":[["p-e66ac9e82dbe6994.bin",16777216],["p-ec8df4635433923f.bin",16777216],["p-284a6b5bf7da0207.bin",8005272]],"flau":[["p-63a0770357a03442.bin",15816176]],"foguinho":[["p-845bf0a817a8fb8f.bin",16777216],["p-7a6e5e0bb43968fb.bin",16777216],["p-fe712ecfbfa20150.bin",3592596]],"gbolo":[["p-f9ce23f16e475df6.bin",9417596]],"gentil":[["p-4b65566bf4fa38d7.bin",16777216],["p-8d4265e386d1bc84.bin",15926512]],"ig":[["p-f4f42c9ec2afc5d0.bin",16777216],["p-ea84ec690775593d.bin",16777216],["p-c480007d0bf50c67.bin",8587492]],"igor":[["p-87c91bc2b1aa0b81.bin",16777216],["p-53b7abc4e2d87bf5.bin",16777216],["p-043acf427a11a0ec.bin",1406784]],"ilimitada":[["p-f2523b4bf4367ff7.bin",11204116]],"leolinha":[["p-fc6cb309b467209b.bin",16777216],["p-04bb66a22e99b70f.bin",10692584]],"luva":[["p-a5425eda868e17b7.bin",16777216],["p-7db6b9aeb5c7bd40.bin",15225892]],"maria":[["p-2e67533abd9f8164.bin",16777216],["p-1f980a983873b94e.bin",9571692]],"mistico":[["p-0dddf3b373763167.bin",16777216],["p-c40edc1d6e7a4fec.bin",16777216],["p-8bdab277757d1719.bin",517576]],"pablo":[["p-aa6b824e9f003d77.bin",16777216],["p-1084b4d2221d611f.bin",16777216],["p-b342891f93510050.bin",6955364]],"podepe":[["p-db62671da790a10d.bin",16777216],["p-b5941414eb9db73f.bin",49772]],"polvo":[["p-1bfa17e123e97d61.bin",16777216],["p-f33e747006be3f92.bin",16777216],["p-6c7df1470dc6a1c1.bin",1577836]],"povo":[["p-88855525bfa07f1d.bin",16777216],["p-2aff924d0ed6d828.bin",16777216],["p-9713618a4d698459.bin",8295836]],"richard":[["p-7a2793ed383ba3a4.bin",16777216],["p-695afc31c7f3c93f.bin",16777216],["p-072df2160b1786af.bin",10667632]],"som":[["p-1c21533229e1f3ae.bin",15669684]],"togordo":[["p-31109117cb4453f6.bin",16777216],["p-cdb140c3051a96a9.bin",16777216],["p-77f7a10d8ef24cb7.bin",4389536]],"vilma":[["p-deab2d0b67d74c41.bin",16777216],["p-dc47234d8254303c.bin",16777216],["p-df5a194d1e671175.bin",16777216],["p-3e104f1787cda1d5.bin",6906764]],"virgula":[["p-2d8722e1e0d7e0e3.bin",16777216],["p-aaf954a38bc67e9a.bin",12104144]],"viuela":[["p-fd7fa932165b13de.bin",16777216],["p-7bf2e655c4e15c4f.bin",10388396]],"vorpobre":[["p-2a8a6131d0fdf804.bin",16777216],["p-608e8e61a11dea8d.bin",16777216],["p-1cc36ddb1cb85a65.bin",16777216],["p-960a958a384130c8.bin",16777216],["p-417cd9bfbe34716c.bin",2672348]],"zelda":[["p-9c97c6c31f514193.bin",16777216],["p-93772353ee80c52f.bin",13853272]]}};</script>
 <script src="pacote.js"></script>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":235747676,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};const GODOT_THREADS_ENABLED = true;
+const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 49320544, "index.wasm": 31796946}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4};const GODOT_THREADS_ENABLED = true;
 const $=i=>document.getElementById(i),capa=$('capa'),barra=$('barra'),fio=barra.firstElementChild,diz=$('diz'),joga=$('joga');
 /* a placa de vídeo às vezes demora a acordar: tenta por alguns segundos e recarrega uma vez antes de desistir */
-const temPlaca=()=>{try{const g=document.createElement('canvas').getContext('webgl2');g?.getExtension('WEBGL_lose_context')?.loseContext();return!!g}catch{return false}};
-async function placa(){for(let k=0;k<12;k++){if(temPlaca())return true;await new Promise(r=>setTimeout(r,600))}
+const temPlaca=(k=0)=>{try{const g=document.createElement('canvas').getContext('webgl2',k>4?{}:{powerPreference:'high-performance'});if(g){window.bfComum=k>4;const e=g.getExtension('WEBGL_debug_renderer_info');window.bfPlaca=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER))}g?.getExtension('WEBGL_lose_context')?.loseContext();return!!g}catch{return false}};
+async function placa(){for(let k=0;k<12;k++){if(temPlaca(k))return true;await new Promise(r=>setTimeout(r,600))}
  if(!sessionStorage.bfDeNovo){sessionStorage.bfDeNovo=1;location.reload();await new Promise(()=>{})}return false}
 const falta=Engine.getMissingFeatures({threads:GODOT_THREADS_ENABLED}).filter(x=>!x.startsWith('WebGL2'));
 const sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(sala.length==4){joga.textContent='ENTRAR NA SALA '+sala;diz.textContent='Tem alguém te esperando para brigar.'}
 const celular=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-window.bfPronto=()=>{capa.classList.add('sai');setTimeout(()=>capa.remove(),700);$('canvas').focus()};
+window.bfPronto=()=>{window.bfAdianta?.(['etanol','cariri','som','povo','flau']);capa.classList.add('sai');setTimeout(()=>capa.remove(),700);$('canvas').focus()};
 if(falta.length){joga.hidden=true;diz.textContent='Este navegador não consegue abrir o jogo. Tente o Chrome ou o Edge atualizados, no computador.';console.error(falta.join('\n'))}
 else if(celular){joga.hidden=true;diz.textContent='O jogo ainda não roda no celular. Abra este link no computador.'}
 async function comeca(){joga.hidden=true;barra.style.display='block';diz.textContent='Baixando o jogo…';
  if(!await placa()){barra.style.display='none';diz.textContent='A placa de vídeo não respondeu. Ligue a aceleração de hardware nas configurações do navegador, feche e abra de novo.';return}
- try{await new Engine(GODOT_CONFIG).startGame({onProgress(a,t){if(t>0){fio.style.transform='scaleX('+Math.min(1,a/t)+')';const mb=x=>Math.round(x/1048576);diz.textContent=a<t?`Baixando o jogo: ${mb(a)} de ${mb(t)} MB`:'Preparando as luzes. Só demora na primeira vez.';if(a>=t){barra.classList.add('espera');fio.style.transform=''}}}})}
+ window.bfMat?.comeca($('canvas'),'materiais.bin?v=bc6cf40625');try{window.bfMotor=new Engine(GODOT_CONFIG);await bfMotor.startGame({onProgress(a,t){if(t>0){fio.style.transform='scaleX('+Math.min(1,a/t)+')';const mb=x=>Math.round(x/1048576);diz.textContent=a<t?`Baixando o jogo: ${mb(a)} de ${mb(t)} MB`:'Preparando as luzes. Só demora na primeira vez.';if(a>=t){barra.classList.add('espera');fio.style.transform=''}}}})}
  catch(e){console.error(e);barra.style.display='none';joga.hidden=false;joga.textContent='TENTAR DE NOVO';joga.onclick=()=>location.reload();diz.textContent='O jogo não abriu. Feche outras abas e tente de novo.'}}
-joga.onclick=comeca;if(new URLSearchParams(location.search).has('ja'))comeca();
+joga.onclick=comeca;let deNovo=0;try{deNovo=+(sessionStorage.bfCaiu||0)}catch{}if(new URLSearchParams(location.search).has('ja')||deNovo&&deNovo<4)comeca();
 </script></body></html>
-
