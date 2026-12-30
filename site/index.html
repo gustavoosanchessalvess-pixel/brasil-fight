@@ -88,7 +88,7 @@ if(falta.length){joga.hidden=true;diz.textContent='Este navegador não consegue 
 else if(celular){joga.hidden=true;diz.textContent='O jogo ainda não roda no celular. Abra este link no computador.'}
 async function comeca(){joga.hidden=true;barra.style.display='block';diz.textContent='Baixando o jogo…';
  if(!await placa()){barra.style.display='none';diz.textContent='A placa de vídeo não respondeu. Ligue a aceleração de hardware nas configurações do navegador, feche e abra de novo.';return}
- window.bfMat?.comeca($('canvas'),'materiais.bin?v=bc6cf40625');try{window.bfMotor=new Engine(GODOT_CONFIG);await bfMotor.startGame({onProgress(a,t){if(t>0){fio.style.transform='scaleX('+Math.min(1,a/t)+')';const mb=x=>Math.round(x/1048576);diz.textContent=a<t?`Baixando o jogo: ${mb(a)} de ${mb(t)} MB`:'Preparando as luzes. Só demora na primeira vez.';if(a>=t){barra.classList.add('espera');fio.style.transform=''}}}})}
+ window.bfMat?.comeca($('canvas'),'materiais.bin?v=cbcb2e23b7');try{window.bfMotor=new Engine(GODOT_CONFIG);await bfMotor.startGame({onProgress(a,t){if(t>0){fio.style.transform='scaleX('+Math.min(1,a/t)+')';const mb=x=>Math.round(x/1048576);diz.textContent=a<t?`Baixando o jogo: ${mb(a)} de ${mb(t)} MB`:'Preparando as luzes. Só demora na primeira vez.';if(a>=t){barra.classList.add('espera');fio.style.transform=''}}}})}
  catch(e){console.error(e);barra.style.display='none';joga.hidden=false;joga.textContent='TENTAR DE NOVO';joga.onclick=()=>location.reload();diz.textContent='O jogo não abriu. Feche outras abas e tente de novo.'}}
 joga.onclick=comeca;let deNovo=0;try{deNovo=+(sessionStorage.bfCaiu||0)}catch{}if(new URLSearchParams(location.search).has('ja')||deNovo&&deNovo<4)comeca();
 </script></body></html>
