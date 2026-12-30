@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRASIL FIGHT</title>
+<meta name="description" content="Jogo de luta brasileiro no navegador. Chame um rival e resolva online."><meta name="theme-color" content="#000000">
+<meta property="og:title" content="BRASIL FIGHT"><meta property="og:description" content="Jogo de luta no navegador. Bora resolver isso online?"><meta property="og:image" content="https://brasil-fight.onrender.com/capa.jpg"><meta property="og:type" content="website"><meta property="og:url" content="https://brasil-fight.onrender.com/"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="index.icon.png">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#eef1f6;overflow:hidden;font-family:"Saira Extra Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif;touch-action:none}
+#canvas{display:block;outline:none}
+#capa{position:fixed;inset:0;display:grid;place-items:center;background:#000;transition:opacity .6s;z-index:2}
+#capa.sai{opacity:0;pointer-events:none}
+#luz{position:absolute;inset:0;background:radial-gradient(ellipse 46% 62% at 50% 34%,rgba(255,226,170,.20),rgba(255,226,170,.05) 45%,transparent 70%)}
+#meio{position:relative;width:min(560px,86vw);text-align:center}
+#meio img{width:100%;height:auto}
+button{margin-top:26px;border:0;padding:14px 46px 12px;font:700 34px/1 inherit;font-family:inherit;letter-spacing:.04em;color:#140c02;background:#f2b53c;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);cursor:pointer}
+button:hover,button:focus-visible{background:#ffd06a;outline:none}
+#barra{display:none;margin:34px auto 0;height:6px;background:#23262d;overflow:hidden}
+#barra i{display:block;height:100%;background:#f2b53c;transform-origin:0 50%;transform:scaleX(0)}
+#barra.espera i{animation:vai 1.5s linear infinite;width:35%;transform:none}
+@keyframes vai{from{transform:translateX(-110%)}to{transform:translateX(320%)}}
+#diz{min-height:28px;margin-top:16px;font-size:22px;color:#c3cad6}
+</style><link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<script>// O motor prepara, para cada material, uma versao "com tudo ligado" que o jogo nunca usa (mapa de luz, nevoa, luz de area...). No Windows cada uma custa de 2 a 7 s.
+// Aqui essa versao sai enxuta. As versoes usadas de verdade ja trazem as proprias opcoes e passam sem mudanca.
+(()=>{const P=window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype;if(!P)return;const o=P.shaderSource,D=['DISABLE_LIGHTMAP','DISABLE_LIGHT_AREA','DISABLE_FOG','DISABLE_LIGHT_OMNI','DISABLE_LIGHT_SPOT','DISABLE_LIGHT_DIRECTIONAL'];window.__enxuto=0;
+P.shaderSource=function(s,t){if(t.length>9000&&t.includes('DISABLE_LIGHT_OMNI')&&t.includes('#version 300 es')&&!D.some(d=>new RegExp('^#define '+d+'\\b','m').test(t))){t=t.replace(/(#version 300 es[^\n]*\n)/,(m)=>m+D.map(d=>'#define '+d+'\n').join(''));window.__enxuto++}
+return o.call(this,s,t)}})();
+</script></head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="capa"><div id="luz"></div><div id="meio"><img src="logo.webp" alt="BRASIL FIGHT" width="900" height="390"><button id="joga">JOGAR</button><div id="barra"><i></i></div><div id="diz">Melhor no computador, com teclado ou dois controles.</div></div></div>
+<script>window.BF_PACOTE={"base":"https://gustavoosanchessalvess-pixel.github.io/brasil-fight/","arquivos":{"index.pck":[["p-01c387fca0b703c3.bin",16777216],["p-8ff73d1292ffd49b.bin",16777216],["p-e8232570c27ba55b.bin",16777216],["p-5a6c317254330e23.bin",16777216],["p-8f38d3bc58f18c3f.bin",16777216],["p-0065093decd7a10a.bin",16777216],["p-3d60304a5b9c8b04.bin",16777216],["p-ea33f4068f2737f9.bin",16777216],["p-8686fd69ddbccd73.bin",16777216],["p-5a52bd76e36cc368.bin",16777216],["p-b0b2421a728530e1.bin",16777216],["p-31a2f6cfa62905fd.bin",16777216],["p-73e4473e7ed6e355.bin",16777216],["p-a64f740236d6200c.bin",16777216],["p-b87500f13e8c18d0.bin",866412]],"index.wasm":[["p-7612a71619d24b7e.bin",16777216],["p-0b4b885a6da69515.bin",15019730]]}};</script>
+<script src="pacote.js"></script>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":235747436,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};const GODOT_THREADS_ENABLED = true;
+const $=i=>document.getElementById(i),capa=$('capa'),barra=$('barra'),fio=barra.firstElementChild,diz=$('diz'),joga=$('joga');
+const falta=Engine.getMissingFeatures({threads:GODOT_THREADS_ENABLED});
+const sala=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(sala.length==4){joga.textContent='ENTRAR NA SALA '+sala;diz.textContent='Tem alguém te esperando para brigar.'}
+const celular=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+window.bfPronto=()=>{capa.classList.add('sai');setTimeout(()=>capa.remove(),700);$('canvas').focus()};
+if(falta.length){joga.hidden=true;diz.textContent='Este navegador não consegue abrir o jogo. Tente o Chrome ou o Edge atualizados, no computador.';console.error(falta.join('\n'))}
+else if(celular){joga.hidden=true;diz.textContent='O jogo ainda não roda no celular. Abra este link no computador.'}
+async function comeca(){joga.hidden=true;barra.style.display='block';diz.textContent='Baixando o jogo…';
+ try{await new Engine(GODOT_CONFIG).startGame({onProgress(a,t){if(t>0){fio.style.transform='scaleX('+Math.min(1,a/t)+')';const mb=x=>Math.round(x/1048576);diz.textContent=a<t?`Baixando o jogo: ${mb(a)} de ${mb(t)} MB`:'Preparando as luzes. Só demora na primeira vez.';if(a>=t){barra.classList.add('espera');fio.style.transform=''}}}})}
+ catch(e){console.error(e);barra.style.display='none';joga.hidden=false;joga.textContent='TENTAR DE NOVO';joga.onclick=()=>location.reload();diz.textContent='O jogo não abriu. Feche outras abas e tente de novo.'}}
+joga.onclick=comeca;if(new URLSearchParams(location.search).has('ja'))comeca();
+</script></body></html>
+

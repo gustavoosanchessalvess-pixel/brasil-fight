@@ -1,0 +1,21 @@
+// node teste.js : sobe o servidor e confere salas, partida rápida, repasse, quedas e abusos
+import { spawn } from 'node:child_process'; import { WebSocket } from 'ws';
+const s = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: 8799, CHAMA: 1500, MUDO_LUTA: 3000 }, stdio: 'inherit' }); const D = ms => new Promise(r => setTimeout(r, ms)); await D(600);
+let falhas = 0; const ok = (n, v) => { console.log(v ? 'ok   ' : 'FALHA', n); if (!v) falhas++; };
+const abre = async (quieto, h) => { const w = new WebSocket('ws://127.0.0.1:8799/luta', h); w.l = []; w.b = []; w.on('error', () => { w.ruim = 1; }); w.on('message', (d, b) => { if (b) return w.b.push(d); const m = JSON.parse(d); w.l.push(m); if (m.t === 'chama' && !quieto) w.d({ t: 'aqui' }); }); w.d = o => w.send(JSON.stringify(o)); w.tem = t => w.l.find(m => m.t === t); await Promise.race([new Promise(r => w.on('open', r)), D(800)]); return w; };
+let a = await abre(), b = await abre(), c = await abre();
+a.d({ t: 'cria', v: '1' }); await D(100); const cod = a.tem('sala')?.cod; ok('cria sala com código ' + cod, /^[A-Z]{4}$/.test(cod));
+c.d({ t: 'entra', cod: 'ZZZZ', v: '1' }); await D(80); ok('sala que não existe', c.tem('erro')?.e === 'sem-sala' || cod === 'ZZZZ'); c.l = [];
+c.d({ t: 'entra', cod, v: '2' }); await D(80); ok('versão diferente não entra', c.tem('erro')?.e === 'versao'); c.l = [];
+b.d({ t: 'entra', cod: cod.toLowerCase(), v: '1' }); await D(100); ok('entra com código', a.tem('dupla')?.lado === 0 && b.tem('dupla')?.lado === 1);
+c.d({ t: 'entra', cod, v: '1' }); await D(80); ok('terceira pessoa não entra', c.tem('erro')?.e === 'sem-sala'); c.l = [];
+a.d({ t: 'r', d: { k: 'x', n: 5 } }); b.send(Buffer.from([1, 2, 3])); await D(80); ok('repassa recado e botões', b.tem('r')?.d.n === 5 && a.b[0]?.[2] === 3);
+b.send('{lixo'); b.send('null'); b.send('[]'); b.d({ t: 'dupla', lado: 9 }); await D(80); ok('lixo não derruba', a.readyState === 1 && b.readyState === 1);
+b.terminate(); await D(150); ok('avisa que o rival saiu', !!a.tem('saiu'));
+a.l = []; a.d({ t: 'rapida', v: '1' }); c.d({ t: 'rapida', v: '1' }); await D(200); ok('partida rápida junta dois', !!a.tem('dupla') && !!c.tem('dupla') && a.tem('dupla').lado !== c.tem('dupla').lado);
+a.d({ t: 'sai' }); await D(80); ok('sair avisa', !!c.tem('saiu'));
+const q = await abre(true); a.l = []; c.l = []; q.d({ t: 'rapida', v: '1' }); await D(50); a.d({ t: 'rapida', v: '1' }); await D(300); ok('aba escondida não prende ninguém ainda', !a.tem('dupla')); c.d({ t: 'rapida', v: '1' }); await D(3500); ok('quem responde se encontra', !!a.tem('dupla') && !!c.tem('dupla'));
+await D(4500); ok('silêncio na luta derruba quem sumiu e avisa o outro', (a.readyState !== 1 && !!c.tem('saiu')) || (c.readyState !== 1 && !!a.tem('saiu')));
+const f = await abre(false, { origin: 'https://outro.com' }); ok('outro site não entra', f.ruim === 1);
+const g = await abre(); for (let i = 0; i < 2000; i++) g.d({ t: 'ping' }); await D(500); ok('enxurrada é cortada', g.readyState !== 1);
+console.log(falhas ? falhas + ' FALHAS' : 'TUDO CERTO'); s.kill(); process.exit(falhas ? 1 : 0);

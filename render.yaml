@@ -1,0 +1,24 @@
+# BRASIL FIGHT: a página (leve, na rede do Render) e o servidor das salas. O jogo em si, que é pesado, vem do GitHub Pages em pedaços.
+services:
+  - type: web
+    name: brasil-fight
+    runtime: static
+    buildCommand: "true"
+    staticPublishPath: ./site
+    autoDeployTrigger: commit
+    headers:
+      - { path: "/*", name: Cross-Origin-Opener-Policy, value: same-origin }
+      - { path: "/*", name: Cross-Origin-Embedder-Policy, value: require-corp }
+      - { path: "/*", name: Cross-Origin-Resource-Policy, value: cross-origin }
+      - { path: "/*", name: X-Content-Type-Options, value: nosniff }
+      - { path: "/*", name: Cache-Control, value: "public, max-age=0, must-revalidate" }
+  - type: web
+    name: brasil-fight-salas
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: servidor
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /vivo
+    autoDeployTrigger: commit
