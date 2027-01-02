@@ -1,6 +1,6 @@
 // node teste.js : sobe o servidor e confere salas, partida rápida, repasse, quedas e abusos
 import { spawn } from 'node:child_process'; import { WebSocket } from 'ws';
-const s = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: 8799, CHAMA: 1500, MUDO_LUTA: 3000 }, stdio: 'inherit' }); const D = ms => new Promise(r => setTimeout(r, ms)); await D(600);
+const s = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: 8799, CHAMA: 1500, MUDO_LUTA: 3000 }, stdio: 'inherit' }); const D = ms => new Promise(r => setTimeout(r, ms * (+process.env.FOLGA || 1))); await D(600);
 let falhas = 0; const ok = (n, v) => { console.log(v ? 'ok   ' : 'FALHA', n); if (!v) falhas++; };
 const abre = async (quieto, h) => { const w = new WebSocket('ws://127.0.0.1:8799/luta', h); w.l = []; w.b = []; w.on('error', () => { w.ruim = 1; }); w.on('message', (d, b) => { if (b) return w.b.push(d); const m = JSON.parse(d); w.l.push(m); if (m.t === 'chama' && !quieto) w.d({ t: 'aqui' }); }); w.d = o => w.send(JSON.stringify(o)); w.tem = t => w.l.find(m => m.t === t); await Promise.race([new Promise(r => w.on('open', r)), D(800)]); return w; };
 let a = await abre(), b = await abre(), c = await abre();
