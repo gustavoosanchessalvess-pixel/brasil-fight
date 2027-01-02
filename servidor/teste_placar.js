@@ -1,0 +1,22 @@
+// node teste_placar.js : confere pontos, trapaça, fuga, troca de lado e apuração
+import { spawn } from 'node:child_process'; import { WebSocket } from 'ws'; import { randomBytes } from 'node:crypto';
+const BASE = Date.now() + 9000, s = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: 8798, BASE: BASE - 60000, SEMANA: 60000, MIN_LUTA: 100, MIN_FUGA: 200, MAX_PAR: 3, DATABASE_URL: '' }, stdio: 'inherit' }); const D = ms => new Promise(r => setTimeout(r, ms)); await D(500);
+let falhas = 0; const ok = (n, v) => { console.log(v ? 'ok   ' : 'FALHA', n); if (!v) falhas++; }, rk = async () => (await fetch('http://127.0.0.1:8798/ranking')).json();
+const abre = async (l, id = randomBytes(16).toString('hex')) => { const w = new WebSocket('ws://127.0.0.1:8798/luta'); w.u = {}; w.on('error', () => { }); w.on('message', d => { const m = JSON.parse(d); w.u[m.t] = m; if (m.t === 'chama') w.d({ t: 'aqui' }); }); w.d = o => w.send(JSON.stringify(o)); w.id = id; await new Promise(r => w.on('open', r)); if (l) w.d({ t: 'perfil', id, l, n: [1, 2, 33] }); return w; };
+const junta = async (a, b) => { a.d({ t: 'cria', v: '1' }); await D(40); b.d({ t: 'entra', v: '1', cod: a.u.sala.cod }); await D(40); }, luta = async (a, b, n, va, vb, t = 130) => { a.u.ponto = b.u.ponto = null; a.d({ t: 'comeca', n }); b.d({ t: 'comeca', n }); await D(t); a.d({ t: 'fim', n, v: va }); b.d({ t: 'fim', n, v: vb }); await D(40); };
+const a = await abre('d'), b = await abre('e'), c = await abre(); await junta(a, b); ok('cracha do rival', a.u.dupla.q[1].l === 'e');
+await luta(a, b, 1, 0, 0); let r = await rk(); ok('vitoria vale 1 para a direita', r.d === 1 && r.e === 0 && a.u.ponto.l === 'd' && a.u.eu.p === 1 && a.u.eu.pos === 1);
+await luta(a, b, 2, 1, 1); ok('e 1 para a esquerda', b.u.ponto.e === 1);
+await luta(a, b, 2, 0, 0); ok('a mesma luta nao conta duas vezes', !a.u.ponto);
+await luta(a, b, 3, 0, 1); ok('os dois dizem que venceram: ninguem ganha', a.u.ponto.por === 'nao-bateu');
+await luta(a, b, 4, 0, 0, 10); ok('luta relampago nao conta', a.u.ponto.por === 'curta');
+a.u.ponto = null; a.d({ t: 'fim', n: 5, v: 0 }); await D(40); ok('fim sem comeco nao conta', !a.u.ponto);
+await luta(a, b, 5, 0, 0); await luta(a, b, 6, 0, 0); ok('limite da mesma dupla', a.u.ponto.por === 'limite');
+a.d({ t: 'perfil', id: a.id, l: 'e', n: [1, 2, 33] }); await D(40); ok('quem pontuou nao troca de lado', a.u.eu.l === 'd' && a.u.eu.trava);
+a.d({ t: 'perfil', id: b.id, l: 'e', n: [1, 2, 33] }); a.d({ t: 'perfil', id: 'x', l: 'z', n: [99] }); a.d({ t: 'perfil' }); a.d({ t: 'fim', n: {}, v: [] }); await D(40); ok('lixo nao derruba', a.readyState === 1);
+a.d({ t: 'sai' }); await D(40); await junta(a, c); await luta(a, c, 1, 0, 0); ok('rival sem lado nao conta', a.u.ponto.por === 'rival-sem-lado');
+const e1 = await abre('e'), e2 = await abre('e', e1.id); await junta(e1, e2); await luta(e1, e2, 1, 0, 0); ok('a mesma pessoa em duas abas nao conta', e1.u.ponto.por === 'rival-sem-lado'); e1.d({ t: 'sai' });
+const f = await abre('d'); await D(30); await junta(e2, f); e2.d({ t: 'comeca', n: 1 }); f.d({ t: 'comeca', n: 1 }); await D(250); const antes = (await rk()).e; f.terminate(); await D(80); await D(2100); r = await rk(); ok('quem foge perde', r.e === antes + 1);
+await D(Math.max(0, BASE - Date.now()) + 300); r = await rk(); ok('apuracao zera e guarda o campeao', r.e === 0 && r.d === 0 && r.ultima && r.ultima.l === (r.ultima.e > r.ultima.d ? 'e' : r.ultima.d > r.ultima.e ? 'd' : '')); console.log(JSON.stringify(r));
+a.d({ t: 'perfil', id: a.id, l: 'e', n: [1, 2, 33] }); await D(40); ok('depois da apuracao pode trocar', a.u.eu.l === 'e');
+console.log(falhas ? falhas + ' FALHAS' : 'TUDO CERTO'); s.kill(); process.exit(falhas ? 1 : 0);
